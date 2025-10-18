@@ -1,4 +1,3 @@
-# scanner/views.py 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import authenticate, login, logout
@@ -41,19 +40,19 @@ def _dedupe_vulns(vulns):
 
 def _sanitize_results(results):
     """Normalize results structure: unique ports per host, fill missing fields with 'N/A'."""
-    # If results is a dict, try to locate the list of hosts under common keys
+    
     if isinstance(results, dict):
-        # Prefer common keys
+        
         for key in ('results', 'hosts', 'data'):
             if key in results and isinstance(results[key], list):
                 results = results[key]
                 break
         else:
-            # If dict appears to be a single host (has 'ip'), wrap it
+            
             if 'ip' in results:
                 results = [results]
             else:
-                # Try to find any list value that looks like hosts
+                
                 candidate = None
                 for v in results.values():
                     if isinstance(v, list):
@@ -63,7 +62,7 @@ def _sanitize_results(results):
 
     sanitized = []
     for host in (results or []):
-        # Coerce falsy values to 'N/A' to avoid None in templates
+        
         ip = host.get('ip') or 'N/A'
         status = host.get('status') or 'N/A'
         os_field = host.get('os') or 'N/A'
@@ -73,7 +72,7 @@ def _sanitize_results(results):
             'os': os_field
         }
         ports = host.get('ports') or []
-        # Deduplicate ports by port number, keep first occurrence
+        
         port_map = {}
         for p in ports:
             num = p.get('port')
@@ -104,9 +103,9 @@ def run_scan(request):
         form = ScanForm(request.POST)
         if form.is_valid():
             target = form.cleaned_data['target_ip']
-            # Redirige para cualquier IP local
+            
             if target.startswith(('192.168.', '10.', '172.16.', '127.')):
-                return redirect('download_local_script')
+                return render(request, 'download_script.html', {'target_ip': target})
             else:
                 token = uuid.uuid4()
                 scan = NetworkScan.objects.create(
@@ -129,7 +128,7 @@ def verify_scan(request, scan_id):
     if scan.user != request.user:
         return redirect('dashboard')
 
-    # MEJORA: Intenta https primero, luego http para la verificación.
+    
     protocols_to_try = ['https', 'http']
     verification_successful = False
     
@@ -140,15 +139,15 @@ def verify_scan(request, scan_id):
                 response = requests.get(verify_url, timeout=7)
                 if response.status_code == 200 and response.text.strip() == str(scan.token):
                     verification_successful = True
-                    break # Salimos del bucle si la verificación es exitosa
+                    break 
             except requests.RequestException:
-                continue # Si un protocolo falla, prueba el siguiente
+                continue 
 
         if verification_successful:
             if scan.scan_type == 'web_audit':
                 scanner = WebAppScanner(scan.target_ip)
                 audit_data = scanner.audit()
-            else:  # Escaneo de red tradicional
+            else:  
                 scanner = NetworkScanner()
                 audit_data = scanner.audit_network(scan.target_ip, scan.scan_type)
 
@@ -160,7 +159,7 @@ def verify_scan(request, scan_id):
         
         scan.save()
 
-    except Exception as e: # Captura otros errores inesperados
+    except Exception as e: 
         scan.vulnerabilities = [{'name': 'Error inesperado', 'description': f'Ocurrió un error inesperado durante el escaneo: {e}', 'risk': 'N/A'}]
         scan.save()
     return redirect('scan_results', scan_id=scan.id)
@@ -173,18 +172,18 @@ def retry_scan(request, scan_id):
     """
     scan = get_object_or_404(NetworkScan, id=scan_id, user=request.user)
 
-    # Solo permite reintentar escaneos públicos que tienen un flujo de verificación
+    
     if scan.scan_type in ['web_audit', 'ports']:
-        # Restablece el estado del escaneo para un nuevo intento de verificación
+        
         scan.vulnerabilities = [{'name': 'Pendiente de verificación'}]
         scan.results = json.dumps({"status": "pending_verification"})
         scan.end_time = None
         scan.save()
         
-        # Redirige a la página de verificación, reutilizando el token existente
+        
         return render(request, 'verify.html', {'scan': scan, 'token': scan.token})
     
-    # Si no es un escaneo público, simplemente redirige al dashboard
+    
     return redirect('dashboard')
 
 
@@ -193,8 +192,8 @@ def scan_results(request, scan_id):
     scan = NetworkScan.objects.get(id=scan_id)
     if scan.user != request.user:
         return redirect('dashboard')
-    # Pre-procesamos y saneamos datos para evitar duplicados y campos vacíos
-    # A veces `results` o `vulnerabilities` se guardaron como JSON string; convertirlos a estructuras Python
+    
+    
     try:
         raw_results = scan.results
         if isinstance(raw_results, str):
@@ -202,7 +201,7 @@ def scan_results(request, scan_id):
                 raw_results = json.loads(raw_results)
             except Exception:
                 raw_results = []
-        # Asegurarnos de trabajar con lista de hosts cuando sea aplicable
+        
         results = raw_results if isinstance(raw_results, list) else raw_results
     except Exception:
         results = []
@@ -218,11 +217,11 @@ def scan_results(request, scan_id):
     except Exception:
         vulns_list = []
 
-    # Normalizamos y deduplicamos
+    
     sanitized_results = _sanitize_results(results if isinstance(results, list) else (results.get('hosts', []) if isinstance(results, dict) else []))
     sanitized_vulns = _dedupe_vulns(vulns_list if isinstance(vulns_list, list) else [])
 
-    # Resumen (para mostrar en plantilla / PDF)
+    
     vuln_counts = Counter(v.get('risk', 'Indeterminado') for v in sanitized_vulns if isinstance(v, dict))
     summary = {
         'total_hosts': len(sanitized_results),
@@ -254,15 +253,15 @@ def generate_pdf(request, scan_id):
     styles = getSampleStyleSheet()
     story = []
 
-    # --- LEYENDA DE ÍCONOS ---
+    
     story.append(Paragraph("<b>Leyenda de Símbolos</b>", styles['h3']))
     story.append(Paragraph("🔐: Indica una vulnerabilidad o un hallazgo de seguridad.", styles['Normal']))
     story.append(Spacer(1, 0.2*inch))
-    # Título del reporte
+    
     story.append(Paragraph(f"<b>Reporte de Auditoría de Red</b>", styles['Heading1']))
     story.append(Spacer(1, 0.2*inch))
 
-    # Información del escaneo
+    
     scan_info_data = [
         [Paragraph("<b>ID del Scan:</b>", styles['Normal']), Paragraph(str(scan.id), styles['Normal'])],
         [Paragraph("<b>Objetivo:</b>", styles['Normal']), Paragraph(scan.target_ip, styles['Normal'])],
@@ -278,10 +277,10 @@ def generate_pdf(request, scan_id):
     story.append(scan_info_table)
     story.append(Spacer(1, 0.3*inch))
 
-    # --- RESUMEN EJECUTIVO ---
+    
     story.append(Paragraph("<b>Resumen Ejecutivo</b>", styles['Heading2']))
     
-    # Pre-procesamos para evitar duplicados y vacíos (coincide con la vista web)
+    
     try:
         results_raw = scan.results if isinstance(scan.results, list) else []
     except Exception:
@@ -289,7 +288,7 @@ def generate_pdf(request, scan_id):
     sanitized_results = _sanitize_results(results_raw)
     sanitized_vulns = _dedupe_vulns(scan.vulnerabilities if isinstance(scan.vulnerabilities, list) else [])
 
-    # Contadores para el resumen
+    
     total_hosts = len(sanitized_results)
     vuln_counts = Counter(v.get('risk', 'Indeterminado') for v in sanitized_vulns if isinstance(v, dict))
     open_ports_list = [p['port'] for h in sanitized_results if h.get('status') == 'up' for p in h.get('ports', []) if p.get('state') == 'open']
@@ -316,7 +315,7 @@ def generate_pdf(request, scan_id):
 
     story.append(Spacer(1, 0.3*inch))
 
-    # --- RESUMEN DE VULNERABILIDADES (AGRUPADO) ---
+    
     story.append(Paragraph("<b>Resumen de Vulnerabilidades</b>", styles['Heading2']))
     
     if not sanitized_vulns:
@@ -350,7 +349,7 @@ def generate_pdf(request, scan_id):
 
     story.append(Spacer(1, 0.3*inch))
 
-    # Resultados detallados (se mantiene la lógica de tablas)
+    
     story.append(Paragraph("<b>Resultados Detallados del Escaneo</b>", styles['Heading2']))
     
     table_style = TableStyle([
@@ -373,7 +372,7 @@ def generate_pdf(request, scan_id):
                 if 'ports' in host and host['ports']:
                     data = [['Puerto', 'Estado', 'Servicio', 'Versión']]
                     for port in host['ports']:
-                        data.append([ # Usamos Paragraph para consistencia
+                        data.append([ 
                             Paragraph(str(port.get('port', 'No detectado')), styles['Normal']),
                             Paragraph(port.get('state', 'No detectado'), styles['Normal']),
                             Paragraph(port.get('service', 'No detectado'), styles['Normal']),
@@ -397,15 +396,15 @@ def generate_pdf(request, scan_id):
     return response
 
 
-# CORREGIDO: Nuevo flujo para inyectar el token en el script
+
 @login_required
 def download_local_script(request):
-    from rest_framework.authtoken.models import Token # Se necesita aquí
+    from rest_framework.authtoken.models import Token 
     
-    # Genera o recupera el token del usuario
+    
     token, created = Token.objects.get_or_create(user=request.user)
 
-    # Ruta del script local original
+    
     script_path = os.path.join(os.path.dirname(__file__), 'static', 'scanner', 'local_scanner.py')
     
     if not os.path.exists(script_path):
@@ -414,13 +413,21 @@ def download_local_script(request):
     with open(script_path, 'r') as f:
         script_content = f.read()
 
-    # 1. Inyecta el token y el tipo de escaneo
+    
     script_content = script_content.replace('args.token', f'"{token.key}"')
     script_content = script_content.replace('parser.add_argument("--token", required=True, help="Token de API")', '# Token integrado')
 
     response = HttpResponse(script_content, content_type='text/plain')
     response['Content-Disposition'] = 'attachment; filename="netaudit_scanner.py"'
     return response
+
+
+@login_required
+def download_script_page(request):
+    """
+    Muestra la página de instrucciones para descargar el script local.
+    """
+    return render(request, 'download_script.html', {'target_ip': '[IP/RANGO]'})
 
 
 def user_login(request):

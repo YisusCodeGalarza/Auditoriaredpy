@@ -24,9 +24,9 @@ class SanitizersTestCase(TestCase):
         out = _sanitize_results(hosts)
         self.assertEqual(len(out), 1)
         h = out[0]
-        # os should be 'N/A' when None
+        
         self.assertEqual(h['os'], 'N/A')
-        # ports should be deduplicated (only port 22 kept)
+        
         self.assertEqual(len(h['ports']), 1)
         p = h['ports'][0]
         self.assertEqual(p['port'], 22)
@@ -41,14 +41,14 @@ class SanitizersTestCase(TestCase):
             {'name': 'V2'}
         ]
         out = _dedupe_vulns(vulns)
-        # Expect V1(d1), V1(d2), V2 => 3 entries preserving order of first occurrence
+        
         self.assertEqual(len(out), 3)
         self.assertEqual(out[0]['details'], 'd1')
         self.assertEqual(out[1]['details'], 'd2')
 
     def test_sanitize_from_json_string(self):
         json_str = json.dumps([{'ip': '1.2.3.4', 'status': 'up', 'ports': [{'port': 443, 'state': 'open'}]}])
-        # Simulate that code passes the parsed json already, but ensure helper accepts list
+        
         parsed = json.loads(json_str)
         out = _sanitize_results(parsed)
         self.assertEqual(len(out), 1)

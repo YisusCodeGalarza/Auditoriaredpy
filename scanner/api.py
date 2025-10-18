@@ -1,4 +1,3 @@
-# scanner/api.py
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.authentication import TokenAuthentication
@@ -11,10 +10,9 @@ class UploadResults(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        # El JSON se recibe directamente en request.data, ya no necesita json.loads()
-        # El JSONField de Django guarda el objeto Python directamente.
         
-        # Deduplicar vulnerabilidades recibidas (por name + details)
+        
+        
         incoming_vulns = request.data.get('vulnerabilities', []) or []
         seen = set()
         deduped = []
@@ -23,7 +21,7 @@ class UploadResults(APIView):
                 name = v.get('name')
                 details = v.get('details', '')
             except Exception:
-                # si no es dict, conviértelo a str
+                
                 name = str(v)
                 details = ''
             key = (name, details)

@@ -1,4 +1,3 @@
-# scanner/static/scanner/local_scanner.py
 import nmap
 import requests
 import json
@@ -53,7 +52,7 @@ class LocalScanner:
         self.nm = nmap.PortScanner()
 
     def scan_network(self):
-        # Implementa un escaneo completo (agresivo)
+        
         self.nm.scan(self.target, arguments='-A -T5')
         results = []
         for host in self.nm.all_hosts():
@@ -83,12 +82,12 @@ class LocalScanner:
         data = {
             'target_ip': self.target,
             'scan_type': 'local_full_scan',
-            # ¡CRUCIAL! Pasamos 'results' como un objeto Python (NO STRING)
+            
             'results': results, 
             'vulnerabilities': self.analyze_vulnerabilities(results)
         }
-        # ¡CRUCIAL! Usamos json=data para que requests envíe el cuerpo como JSON
-        # y ponga el Content-Type: application/json correcto.
+        
+        
         response = requests.post(self.api_url, headers=headers, json=data) 
         return response.json()
 
@@ -107,14 +106,14 @@ class LocalScanner:
                         vuln_id = port_map.get(port_num)
                         
                         if vuln_id:
-                            # Si es un puerto crítico (21, 22, 80, etc.)
+                            
                             vuln_data = VULNERABILITY_DEFINITIONS[vuln_id].copy()
                             vuln_data['details'] = f"Host: {host.get('ip')} | Puerto: {port_num} | Servicio: {port_info.get('service')}."
                             vulnerabilities.append(vuln_data)
                         
                         elif port_num not in [53, 443]:
-                            # Si es un puerto abierto no estándar (ej. 52869 - uPnP) y NO es seguro/estándar (53, 443)
-                            # Se añade una alerta genérica para puertos no mapeados.
+                            
+                            
                             vuln_data = {
                                 'name': f"Puerto no mapeado expuesto (Puerto {port_num})",
                                 'description': f"Este puerto no está en la lista de chequeo crítica y está abierto. El servicio es: {port_info.get('service')}.",
@@ -130,11 +129,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="NetAudit Local Scanner")
     parser.add_argument("target", help="IP o rango a escanear (ej. 192.168.1.0/24)")
     
-    # Este argumento se ignora o se inyecta en la vista de Django (Paso 3)
+    
     # Token integrado 
     args = parser.parse_args()
     
-    # Lógica para usar el token (será inyectado por la vista de Django)
+    
     token = "c5de604989aaf2d7044e088daed89e1618c4d416" 
 
     scanner = LocalScanner(args.target, 'local_full_scan', token)

@@ -12,7 +12,7 @@ class Command(BaseCommand):
         errors = 0
         for scan in scans:
             changed = False
-            # Normalize results
+            
             try:
                 if isinstance(scan.results, str):
                     parsed = json.loads(scan.results)
@@ -22,7 +22,7 @@ class Command(BaseCommand):
                 self.stderr.write(f"Failed to parse results for scan {scan.id}: {e}")
                 errors += 1
 
-            # Normalize vulnerabilities
+            
             try:
                 if isinstance(scan.vulnerabilities, str):
                     parsed = json.loads(scan.vulnerabilities)

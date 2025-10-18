@@ -1,10 +1,9 @@
-# netauditoria/settings.py
 import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'your-secret-key'  # Cambia esto por una clave segura
+SECRET_KEY = 'your-secret-key'  
 DEBUG = True
 ALLOWED_HOSTS = []
 

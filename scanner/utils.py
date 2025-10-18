@@ -1,8 +1,7 @@
-# scanner/utils.py
 import socket
 import ipaddress
 from concurrent.futures import ThreadPoolExecutor
-import requests # ¡IMPORTANTE! Añadir esta línea
+import requests 
 from datetime import datetime
 
 VULNERABILITY_DEFINITIONS = {
@@ -23,7 +22,7 @@ VULNERABILITY_DEFINITIONS = {
     'TELNET_OPEN': {
         'name': 'Servidor Telnet expuesto (Puerto 23)',
         'description': 'Telnet es un protocolo de acceso remoto obsoleto que no cifra la comunicación.',
-        'danger': 'Toda la comunicación, incluidas las contraseñas, se envía en texto plano. Un atacante puede capturar fácilmente las credenciales y tomar control total del sistema.',
+        'danger': 'Toda la comunicación, incluidas las credenciales, se envía en texto plano. Un atacante puede capturar fácilmente las credenciales y tomar control total del sistema.',
         'solution': 'Deshabilitar Telnet inmediatamente. Utilizar SSH como alternativa segura.',
         'risk': 'Crítico'
     },
@@ -86,13 +85,13 @@ class NetworkScanner:
     def audit_network(self, target, scan_type='ping'):
         start_time = datetime.now()
         
-        # Lógica de escaneo (simplificada para el servidor)
+        
         if scan_type == 'ping':
             results = self.ping_sweep(target)
             vulns = f"Hosts vivos: {', '.join(results) if results else 'Ninguno'}"
-            vulns = [] # No hay vulnerabilidades específicas en un ping sweep
+            vulns = [] 
             results = [{'ip': host, 'status': 'up', 'ports': []} for host in results]
-        else: # ports
+        else: 
             live = self.ping_host(target)
             if live:
                 open_ports = self.port_scan(target)
@@ -105,7 +104,7 @@ class NetworkScanner:
                     vuln_id = port_map.get(port)
                     if vuln_id:
                         vuln_data = VULNERABILITY_DEFINITIONS[vuln_id].copy()
-                        # Añadimos contexto específico del host
+                        
                         vuln_data['details'] = f"Encontrado en el host {target} en el puerto {port}."
                         key = (vuln_data.get('name'), vuln_data.get('details'))
                         if key in seen:
@@ -113,20 +112,20 @@ class NetworkScanner:
                         seen.add(key)
                         vulns.append(vuln_data)
 
-                # Estructura unificada: lista de hosts
+                
                 results = [{
                     'ip': target,
                     'status': 'up',
                     'ports': ports_data
                 }]
             else:
-                # Asegurar que la estructura sea consistente incluso si el host no responde
+                
                 results = [{
                     'ip': target,
                     'status': 'down',
                     'ports': []
                 }]
-                vulns = [] # No hay vulnerabilidades si el host no responde
+                vulns = [] 
                 
         return {
             'results': results,
@@ -142,7 +141,7 @@ class WebAppScanner:
         else:
             self.base_url = target
         self.results = {'security_headers': [], 'server_info': {}, 'robots_txt': {'found': False, 'content': ''}}
-        self.vulnerabilities = [] # Ahora será una lista de diccionarios
+        self.vulnerabilities = [] 
         self.vuln_defs = {
             'HSTS_MISSING': {
                 'name': 'Falta de cabecera Strict-Transport-Security (HSTS)',
@@ -177,7 +176,7 @@ class WebAppScanner:
     def check_security_headers(self, headers):
         """Analiza las cabeceras de seguridad HTTP."""
         header_map = {'Strict-Transport-Security': 'HSTS_MISSING', 'X-Content-Type-Options': 'X-Content-Type-Options_MISSING', 'X-Frame-Options': 'X-Frame-Options_MISSING', 'Content-Security-Policy': 'CSP_MISSING'}
-        # Evitar duplicados: track by name+header
+        
         seen = set()
         for header, vuln_id in header_map.items():
             if header not in headers:
@@ -207,7 +206,7 @@ class WebAppScanner:
                         'risk': 'Informativo'
                     })
         except requests.RequestException:
-            pass # No se pudo acceder a robots.txt
+            pass 
 
     def audit(self):
         """Ejecuta la auditoría web completa."""
@@ -215,10 +214,10 @@ class WebAppScanner:
         try:
             response = requests.get(self.base_url, timeout=10, headers={'User-Agent': 'NetAudit-Scanner'})
             
-            # 1. Analizar cabeceras
+            
             self.check_security_headers(response.headers)
 
-            # 2. Obtener información del servidor
+            
             server_header = response.headers.get('Server', 'No revelado')
             self.results['server_info']['server_header'] = server_header
             if server_header != 'No revelado':
@@ -230,14 +229,14 @@ class WebAppScanner:
                     'risk': 'Bajo'
                 })
 
-            # 3. Analizar robots.txt
+            
             self.check_robots_txt()
 
-            # 4. Medir rendimiento
+            
             self.results['performance'] = {'response_time_ms': response.elapsed.total_seconds() * 1000}
 
         except requests.RequestException as e:
-            # Si no se puede conectar, crea una vulnerabilidad específica para informar del error.
+            
             self.vulnerabilities.append({
                 'name': 'Error de Conexión durante el Escaneo',
                 'description': 'No se pudo establecer una conexión con el objetivo. El sitio puede estar caído, bloqueando solicitudes o tardando demasiado en responder.',
@@ -245,7 +244,7 @@ class WebAppScanner:
                 'solution': f'Verifica que el sitio {self.base_url} esté en línea y accesible. Intenta el escaneo de nuevo más tarde. Error detallado: {str(e)}',
                 'risk': 'Indeterminado'
             })
-            # Devuelve los resultados parciales y la vulnerabilidad de error.
+            
             return {'results': self.results, 'vulnerabilities': self.vulnerabilities, 'end_time': datetime.now()}
 
         return {

@@ -10,3 +10,4 @@ class NetworkScanAdmin(admin.ModelAdmin):
     list_filter = ('scan_type', 'user', 'start_time')
     search_fields = ('target_ip', 'user__username')
     readonly_fields = ('start_time', 'end_time', 'results', 'vulnerabilities', 'token')
+    
