@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard - NetAudit{% endblock %}
+{% block content %}
+<div class="container my-4">
+    <h2>NetAudit - Auditoría de Red</h2>
+    <a href="{% url 'run_scan' %}" class="btn btn-primary mb-3">Nuevo Scan</a>
+    <a href="{% url 'download_local_script' %}" class="btn btn-secondary mb-3">Descargar Script Local</a>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>IP/Rango</th>
+                <th>Tipo</th>
+                <th>Fecha</th>
+                <th>Vulnerabilidades</th>
+                <th>Acción</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for scan in scans %}
+            <tr>
+                <td>{{ scan.target_ip }}</td>
+                <td>{{ scan.get_scan_type_display }}</td>
+                <td>{{ scan.start_time|date:"Y-m-d H:i" }}</td>
+                <td>{{ scan.vulnerabilities }}</td>
+                <td>
+                    <a href="{% url 'scan_results' scan.id %}" class="btn btn-sm btn-primary">Ver</a>
+                    <a href="{% url 'generate_pdf' scan.id %}" class="btn btn-sm btn-success">PDF</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5">No hay scans.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

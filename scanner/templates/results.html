@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Resultados - NetAudit{% endblock %}
+{% block content %}
+<div class="container my-4">
+    <h2>Resultados del Scan - {{ scan.target_ip }}</h2>
+    <p><strong>Tipo:</strong> {{ scan.get_scan_type_display }}</p>
+
+    <h3 class="mt-4">Resumen de Vulnerabilidades</h3>
+    {% if sanitized_vulns %}
+        {% for vuln in sanitized_vulns %}
+        <div class="card my-3">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">🔐 {{ vuln.name }}</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Nivel de Riesgo:</strong> 
+                    <span class="badge 
+                        {% if vuln.risk == 'Crítico' %}bg-dark{% elif vuln.risk == 'Alto' %}bg-danger{% elif vuln.risk == 'Medio' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                        {{ vuln.risk }}
+                    </span>
+                </p>
+                {% if vuln.details %}<p><strong>Detalles:</strong> <span class="text-muted">{{ vuln.details }}</span></p>{% endif %}
+                <p><strong>🧠 ¿Qué significa?</strong><br>{{ vuln.description|default:'No hay descripción.' }}</p>
+                <p><strong>⚠️ ¿Por qué es peligroso?</strong><br>{{ vuln.danger|default:'No hay detalles.' }}</p>
+                <p><strong>🛠️ ¿Cómo se soluciona?</strong><br><code>{{ vuln.solution|default:'No hay recomendación.' }}</code></p>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="alert alert-success">¡Felicidades! No se encontraron vulnerabilidades conocidas.</div>
+    {% endif %}
+    
+    <h3 class="mt-5">Resultados Detallados del Escaneo</h3>
+    {% if scan.scan_type == 'web_audit' %}
+        <h4>Análisis de Cabeceras de Seguridad</h4>
+        <table class="table table-bordered">
+            <thead class="thead-dark">
+                <tr><th>Cabecera</th><th>Estado</th><th>Valor / Recomendación</th></tr>
+            </thead>
+            <tbody>
+            {% if sanitized_results and sanitized_results.0.security_headers %} {# Usamos los resultados saneados #}
+                {% for header in sanitized_results.0.security_headers %}
+                    <tr class="{% if header.status == 'Ausente' %}table-warning{% else %}table-success{% endif %}">
+                        <td>{{ header.header }}</td>
+                        <td>{{ header.status }}</td>
+                        <td>
+                            {% if header.value %}
+                                {{ header.value }}
+                            {% else %}
+                                {{ header.recommendation }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            {% else %} {# Fallback por si no hay resultados saneados #}
+                <tr><td colspan="3">No se encontraron cabeceras de seguridad para analizar.</td></tr>
+            {% endif %}
+            </tbody>
+        </table>
+
+        <h4>Información del Servidor y Rendimiento</h4>
+    <p><strong>Tecnología del Servidor (Header 'Server'):</strong> {{ scan.results.server_info.server_header|default:'N/A' }}</p>
+    <p><strong>Tiempo de Respuesta:</strong> {{ scan.results.performance.response_time_ms|default:0|floatformat:2 }} ms</p>
+
+        {% if scan.results.robots_txt.found %}
+            <h4>Contenido de <code>robots.txt</code></h4>
+            <pre class="bg-light p-3"><code>{{ scan.results.robots_txt.content }}</code></pre>
+        {% endif %}
+    {% else %}
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>IP</th>
+                <th>Estado</th>
+                <th>SO</th>
+                <th>Puertos</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if sanitized_results %}
+                {% for host in sanitized_results %}
+                <tr>
+                    <td>{{ host.ip }}</td>
+                    <td>{{ host.status }}</td>
+                    <td>{{ host.os|default:'N/A' }}</td>
+                    <td>
+                        {% if host.ports %}
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Puerto</th>
+                                        <th>Servicio</th>
+                                        <th>Versión</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for port in host.ports %}
+                                    <tr>
+                                        <td>{{ port.port }}</td>
+                                        <td>{{ port.service|default:'N/A' }}</td>
+                                        <td>{{ port.version|default:'N/A' }}</td>
+                                        <td>{{ port.state|default:'N/A' }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% else %}
+                            No se detectaron puertos abiertos.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr><td colspan="4">No se encontraron resultados.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if scan.scan_type == 'ports' or scan.scan_type == 'local_full_scan' %}
+    <h3>Distribución de Puertos</h3>
+    <canvas id="portChart" width="400" height="180"></canvas>
+    {% endif %}
+    
+    {% comment %} Lógica para mostrar el botón de reintento si el escaneo falló {% endcomment %}
+    {% if sanitized_vulns %}
+        {% if 'fallida' in sanitized_vulns.0.name or 'Error' in sanitized_vulns.0.name %}
+            {% if scan.scan_type == 'web_audit' or scan.scan_type == 'ports' %}
+                <a href="{% url 'retry_scan' scan.id %}" class="btn btn-warning">Reintentar Escaneo</a>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+
+    <a href="{% url 'generate_pdf' scan.id %}" class="btn btn-success">Descargar PDF</a>
+    <a href="{% url 'dashboard' %}" class="btn btn-primary">Volver</a>
+</div>
+
+{% block extra_js %}
+    {% if scan.scan_type == 'ports' or scan.scan_type == 'local_full_scan' %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('portChart').getContext('2d');
+    const labels = [];
+    const openCounts = [];
+    const closedCounts = [];
+
+    {% for host in sanitized_results %}
+        {% if host.ports and host.status == 'up' %}
+            let open = 0;
+            let closed = 0;
+            {% for port in host.ports %}
+                if ('{{ port.state }}' === 'open') {
+                    open++;
+                } else {
+                    closed++;
+                }
+            {% endfor %}
+            labels.push('{{ host.ip }}');
+            openCounts.push(open);
+            closedCounts.push(closed);
+        {% endif %}
+    {% endfor %}
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Puertos Abiertos',
+                    data: openCounts,
+                    backgroundColor: 'rgba(40, 167, 69, 0.7)'
+                },
+                {
+                    label: 'Puertos Cerrados/Filtrados',
+                    data: closedCounts,
+                    backgroundColor: 'rgba(220, 53, 69, 0.7)'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { grid: { display: false } },
+                y: { title: { display: true, text: 'Número de Puertos' } }
+            },
+            plugins: { title: { display: true, text: 'Distribución de Puertos por Host Activo' } }
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}
+{% endblock %}

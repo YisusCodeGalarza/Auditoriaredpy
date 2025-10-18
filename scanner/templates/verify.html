@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Verificar Propiedad - NetAudit{% endblock %}
+{% block content %}
+<div class="container my-4">
+    <h2>Verificar Propiedad: {{ scan.target_ip }}</h2>
+    <p>Sube un archivo <code>netaudit-verify.txt</code> con el contenido <code>{{ token }}</code> a <code>http://{{ scan.target_ip }}/netaudit-verify.txt</code>.</p>
+    <a href="{% url 'verify_scan' scan.id %}" class="btn btn-primary">Verificar</a>
+    <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancelar</a>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Descargar Script - NetAudit{% endblock %}
+{% block content %}
+<div class="container my-4">
+    <h2>Escaneo Local</h2>
+    <p>Descarga el script de escaneo local para tu cuenta. <b>Tu token ya está integrado</b> en el script. Solo tienes que ejecutarlo en tu terminal.</p>
+    <p><b>Instrucciones:</b></p>
+    <ol>
+        <li>Asegúrate de tener <b>Nmap</b> y <b>Python</b> instalados.</li>
+        <li>Guarda el archivo <code>netaudit_scanner.py</code> en tu máquina.</li>
+        <li>Abre tu terminal en la carpeta donde guardaste el archivo.</li>
+        <li>Ejecuta el siguiente comando para escanear tu red local:
+            <code>python netaudit_scanner.py 192.168.1.0/24</code>
+        </li>
+    </ol>
+    <a href="{% url 'download_local_script' %}" class="btn btn-primary">Descargar Script</a>
+    <a href="{% url 'dashboard' %}" class="btn btn-secondary">Volver</a>
+</div>
+{% endblock %}
